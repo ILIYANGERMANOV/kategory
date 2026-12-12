@@ -50,6 +50,8 @@ parse = "src/parse.py"
 tests = ["src/fixtures.py"]
 """
 
+TYPESCRIPT = '\n[typescript]\nroot = "web"\nfiles = ["a.ts"]\n'
+
 
 def test_a_repository_without_typescript_mutates_only_its_python() -> None:
     targets = parse_targets(tomllib.loads(NO_TYPESCRIPT))
@@ -67,8 +69,7 @@ def test_a_repository_without_typescript_names_only_mutmut() -> None:
 
 
 def test_a_typescript_table_adds_its_files_under_its_root() -> None:
-    table = NO_TYPESCRIPT + '\n[typescript]\nroot = "web"\nfiles = ["a.ts"]\n'
-    targets = parse_targets(tomllib.loads(table))
+    targets = parse_targets(tomllib.loads(NO_TYPESCRIPT + TYPESCRIPT))
 
     assert "web/a.ts" in scope(targets.python_modules, targets.typescript)
 
@@ -83,6 +84,66 @@ def test_a_target_path_must_be_a_string() -> None:
         _ = parse_targets(
             tomllib.loads("[python.modules]\ncalc = 1\n[python.test-support]\n")
         )
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        pytest.param(NO_TYPESCRIPT.replace("src/calc.py", "/etc/calc.py"), id="abs"),
+        pytest.param(NO_TYPESCRIPT.replace("src/calc.py", "../calc.py"), id="up"),
+        pytest.param(NO_TYPESCRIPT.replace("src/calc.py", "src/../../c.py"), id="mid"),
+        # On a support entry: no module stem check can refuse it first.
+        pytest.param(NO_TYPESCRIPT.replace('"src/fixtures.py"', '""'), id="empty"),
+        pytest.param(NO_TYPESCRIPT.replace('"src/fixtures.py"', '"."'), id="dot"),
+        pytest.param(NO_TYPESCRIPT.replace("src/fixtures.py", "/etc/f"), id="support"),
+        pytest.param(NO_TYPESCRIPT.replace("tests =", '"../out" ='), id="scratch"),
+        pytest.param(NO_TYPESCRIPT.replace("tests =", '"/tmp" ='), id="scratch-abs"),
+        pytest.param(NO_TYPESCRIPT + TYPESCRIPT.replace("web", "/web"), id="ts-root"),
+        pytest.param(NO_TYPESCRIPT + TYPESCRIPT.replace("web", ".."), id="ts-root-up"),
+        pytest.param(
+            NO_TYPESCRIPT + TYPESCRIPT.replace("a.ts", "../a.ts"), id="ts-file"
+        ),
+        pytest.param(NO_TYPESCRIPT.replace("calc =", "other ="), id="module-stem"),
+    ],
+)
+def test_a_target_outside_the_repository_or_misnamed_is_refused(table: str) -> None:
+    with pytest.raises(SystemExit):
+        _ = parse_targets(tomllib.loads(table))
+
+
+plain_parts = st.lists(
+    st.text(st.characters(exclude_characters="/\0"), min_size=1).filter(
+        lambda part: part not in {".", ".."}
+    ),
+    min_size=1,
+    max_size=4,
+)
+
+
+@given(plain_parts)
+def test_a_relative_path_of_plain_parts_parses_to_itself(parts: list[str]) -> None:
+    path = "/".join(parts)
+
+    assert parse_targets(support_table(path)).test_support == {"tests": (path,)}
+
+
+@given(plain_parts)
+def test_an_absolute_path_exits(parts: list[str]) -> None:
+    with pytest.raises(SystemExit):
+        _ = parse_targets(support_table("/" + "/".join(parts)))
+
+
+@given(plain_parts, st.integers(min_value=0, max_value=4))
+def test_a_path_with_a_parent_part_exits(parts: list[str], at: int) -> None:
+    path = "/".join([*parts[:at], "..", *parts[at:]])
+
+    with pytest.raises(SystemExit):
+        _ = parse_targets(support_table(path))
+
+
+def support_table(path: str) -> Json:
+    """A targets table whose only path is one test-support file."""
+    return {"python": {"modules": {}, "test-support": {"tests": [path]}}}
 
 
 # pytest runs at the repository root, where main reads the table too.
