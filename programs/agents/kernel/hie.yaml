@@ -1,32 +1,4 @@
-# HLS: which cabal component each source directory belongs to.
+# HLS: hie-bios asks cabal which component holds each file, so this lists no
+# source directory to keep in step with kategory.cabal.
 cradle:
   cabal:
-    - path: "./src"
-      component: "lib:state"
-
-    - path: "./app/state"
-      component: "state:exe:state"
-
-    - path: "./app/state-hook"
-      component: "state:exe:state-hook"
-
-    - path: "./testlib"
-      component: "state:lib:testlib"
-
-    - path: "./test"
-      component: "state:test:state-test"
-
-    - path: "./e2e"
-      component: "state:test:state-e2e"
-
-    - path: "./upgrader"
-      component: "state:lib:upgrader"
-
-    - path: "./app/upgrader-detect"
-      component: "state:exe:upgrader-detect"
-
-    - path: "./test/upgrader"
-      component: "state:test:upgrader-test"
-
-    - path: "./app/upgrader-scrub"
-      component: "state:exe:upgrader-scrub"

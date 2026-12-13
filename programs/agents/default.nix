@@ -164,10 +164,7 @@ let
         ./instructions
         ./profiles
       ];
-      code = [
-        ./kernel/src
-        ./kernel/app
-      ];
+      code = kernelCode;
       rules = [
         {
           owner = ./roles/shared/common.md;
@@ -314,6 +311,8 @@ let
     contextLimits = ./hooks/context.json;
     upgraderSkill = ./skills/custom/upgrader;
   };
+  # The kernel's non-test Haskell: its feature libraries' dirs and app/.
+  kernelCode = map (dir: ./kernel + "/${dir}") (state.libraryDirs ++ [ "app" ]);
   # `vale-house`: vale with the house style for agent prose, on PATH beside `ctx`.
   vale-house = import ./vale { inherit pkgs; };
   # `pr-ci-wait`: the lead's CI wait on a PR, on PATH beside `ctx`.
@@ -615,12 +614,13 @@ in
               "a worktree in /repo/.claude/worktrees/w"
             ]
           );
+          kernelDirs = lib.concatMapStringsSep " " (dir: "${dir}") kernelCode;
         in
         pkgs.runCommand "home-paths" { } ''
           ${noneSh}
           none "home-paths: the lines above miss the home path pattern" grep -vE ${pattern} ${hits}
           none "home-paths: the lines above hit the home path pattern" grep -E ${pattern} ${misses}
-          none "home-paths: the kernel prints the ~/.claude paths above" grep -rnoIE ${pattern} ${flows.steps} ${./kernel/src} ${./kernel/app} ${./kernel/hooks.nix}
+          none "home-paths: the kernel prints the ~/.claude paths above" grep -rnoIE ${pattern} ${flows.steps} ${kernelDirs} ${./kernel/hooks.nix}
           touch "$out"
         '';
     }

@@ -53,7 +53,13 @@ flowchart BT
 The kernel is `state` and its hook entry point `state-hook`
 (`programs/agents/kernel`). A module imports only its own layer or a lower
 one; a test holds it ([layers test][archlayers], [`layers`][layers]).
-Paths below are under `programs/agents/kernel/src/`.
+Paths below are under one of the kernel's feature dirs, such as
+`programs/agents/kernel/run/` for `State/Run/Fold.hs`. Each feature is one
+internal library of the cabal package `kategory`, built from its own source
+dir ([ADR 0029](../adr/0029-one-internal-library-per-feature.md)). The
+features import one way, a DAG that each library's `build-depends` and
+`ArchitectureSpec` hold: [`.claude/rules/agents-frontend.md`](../../.claude/rules/agents-frontend.md#kernel)
+lists them.
 
 | Layer | Holds | Start reading |
 |---|---|---|
@@ -64,13 +70,13 @@ Paths below are under `programs/agents/kernel/src/`.
 | `State/Cli/` | the command line, the effect shell, the Mermaid render | [`Command.hs`][command] |
 
 IO lives only in the effect shell, [`State/Cli/Shell.hs`][shell], and in
-[`Effects/`][effects]. There are nine effects, each one file with its IO
-interpreter, built on the [`effectful`](https://hackage.haskell.org/package/effectful)
+the `Effects.*` modules (the base ones in [`effects/Effects/`][effects]).
+There are nine effects, each one file with its IO interpreter, built on the [`effectful`](https://hackage.haskell.org/package/effectful)
 library: `Clock`, `Console`, `Environment`, `FileSystem`, `Gh`, `Git`,
 `Log`, `Random` and `Store` (`Effects.Store.*`, the only modules that
-speak SQL). Tests run the shell on in-memory doubles in
-[`testlib/Doubles/`][doubles]. The rest is pure, and a test holds that too
-([IO test][archio]). The run store is one SQLite file, `kernel-v2.db`
+speak SQL). Tests run the shell on in-memory doubles, each in its effect's
+feature testlib, such as [`test/effects/Doubles/`][doubles]. The rest is
+pure, and a test holds that too ([IO test][archio]). The run store is one SQLite file, `kernel-v2.db`
 ([ADR 0014](../adr/0014-pure-core-event-sourced-flow.md),
 [ADR 0023](../adr/0023-append-only-event-store-with-rebuilt-projections.md)).
 
@@ -166,7 +172,7 @@ and the tools, skills, operations and prose it needs.
 The one list of the harness's decisions. Some ADRs were merged into a
 later one; each merged number keeps its row and links its old text at the
 last commit that had it. Numbers are never reused: the next new ADR is
-0029.
+0030.
 
 | ADR | Decides |
 |---|---|
@@ -187,6 +193,7 @@ last commit that had it. Numbers are never reused: the next new ADR is
 | [0025](../adr/0025-review-shards-on-the-work-graph.md) | a review's shards are reviewer slots on the work graph, with a seams shard beside them; its lead answers every question |
 | [0026](../adr/0026-strict-review-runs.md) | a review run a user starts is strict: no hatches, no dead ends, bounded respawn |
 | [0028](../adr/0028-review-core.md) | one review core; a child review takes its inherited sources with no lead turn; a standalone one runs the skeptic alone |
+| [0029](../adr/0029-one-internal-library-per-feature.md) | the kernel is one cabal package, `kategory`, with one internal library per feature; cabal enforces the feature DAG |
 
 [adr0012]: https://github.com/ILIYANGERMANOV/nixos/blob/1d114af7f556b904900b6aea70b733cabfd3ab32/docs/adr/0012-engineer-state-machine.md
 [adr0015]: https://github.com/ILIYANGERMANOV/nixos/blob/1d114af7f556b904900b6aea70b733cabfd3ab32/docs/adr/0015-state-program.md
@@ -194,22 +201,22 @@ last commit that had it. Numbers are never reused: the next new ADR is
 [adr0019]: https://github.com/ILIYANGERMANOV/nixos/blob/1d114af7f556b904900b6aea70b733cabfd3ab32/docs/adr/0019-composable-flows.md
 [adr0022]: https://github.com/ILIYANGERMANOV/nixos/blob/1d114af7f556b904900b6aea70b733cabfd3ab32/docs/adr/0022-sqlite-run-store.md
 [advise]: https://github.com/ILIYANGERMANOV/nixos/blob/1d114af7f556b904900b6aea70b733cabfd3ab32/programs/agents/kernel/src/State/Protocol/Advice.hs#L455
-[shell]: ../../programs/agents/kernel/src/State/Cli/Shell.hs
-[effects]: ../../programs/agents/kernel/src/Effects
-[doubles]: ../../programs/agents/kernel/testlib/Doubles
+[shell]: ../../programs/agents/kernel/cli/State/Cli/Shell.hs
+[effects]: ../../programs/agents/kernel/effects/Effects
+[doubles]: ../../programs/agents/kernel/test/effects/Doubles
 [kernelhooks]: ../../programs/agents/kernel/hooks.nix
 [guardshooks]: ../../programs/agents/hooks/guards/hooks.nix
 [archlayers]: https://github.com/ILIYANGERMANOV/nixos/blob/1d114af7f556b904900b6aea70b733cabfd3ab32/programs/agents/kernel/test/State/ArchitectureSpec.hs#L28
 [layers]: https://github.com/ILIYANGERMANOV/nixos/blob/1d114af7f556b904900b6aea70b733cabfd3ab32/programs/agents/kernel/test/State/ArchitectureSpec.hs#L96
 [archio]: https://github.com/ILIYANGERMANOV/nixos/blob/1d114af7f556b904900b6aea70b733cabfd3ab32/programs/agents/kernel/test/State/ArchitectureSpec.hs#L53
-[flowhs]: ../../programs/agents/kernel/src/State/Category/Flow.hs
-[catalog]: ../../programs/agents/kernel/src/State/Step/Catalog.hs
-[block]: ../../programs/agents/kernel/src/State/Flow/Block.hs
-[combinator]: ../../programs/agents/kernel/src/State/Flow/Combinator.hs
-[roles]: ../../programs/agents/kernel/src/State/Flow/Role
-[fold]: ../../programs/agents/kernel/src/State/Run/Fold.hs
-[advice]: ../../programs/agents/kernel/src/State/Protocol/Advice.hs
-[command]: ../../programs/agents/kernel/src/State/Cli/Command.hs
+[flowhs]: ../../programs/agents/kernel/category/State/Category/Flow.hs
+[catalog]: ../../programs/agents/kernel/flows/State/Step/Catalog.hs
+[block]: ../../programs/agents/kernel/flows/State/Flow/Block.hs
+[combinator]: ../../programs/agents/kernel/flows/State/Flow/Combinator.hs
+[roles]: ../../programs/agents/kernel/flows/State/Flow/Role
+[fold]: ../../programs/agents/kernel/run/State/Run/Fold.hs
+[advice]: ../../programs/agents/kernel/protocol/State/Protocol/Advice.hs
+[command]: ../../programs/agents/kernel/cli/State/Cli/Command.hs
 [novendor]: https://github.com/ILIYANGERMANOV/nixos/blob/1d114af7f556b904900b6aea70b733cabfd3ab32/deslop/rules/architecture.yaml#L30
 [katdefault]: ../../programs/claude-code/kategory/default.nix
 [linksh]: ../../programs/claude-code/kategory/link.sh

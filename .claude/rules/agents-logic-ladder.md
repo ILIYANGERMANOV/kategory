@@ -12,12 +12,12 @@ paths:
 
 **Agent behaviour lives on the first rung that can hold it: pure Haskell
 (the kernel's no-IO modules) >> impure Haskell (the kernel's effect shell,
-e.g. `kernel/src/State/Cli/Shell.hs`) >> hooks (`kernel/hooks.nix`,
+e.g. `kernel/cli/State/Cli/Shell.hs`) >> hooks (`kernel/hooks.nix`,
 `state-hook`) >> prose (skills, roles, instructions).**
 
 Each rung further from the kernel is less deterministic and less testable:
 pure code has property and golden tests, the shell runs on the doubles in
-`testlib/Doubles/`, a hook works only when the client fires it, and prose only
+`test/<feature>/Doubles/`, a hook works only when the client fires it, and prose only
 when a model reads and obeys it. The logic ladder refines
 `docs/adr/0013-deterministic-programs-over-instructions.md`. Above the
 ladder sits each project's own CI, outside the harness: the reliability

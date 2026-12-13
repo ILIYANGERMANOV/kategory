@@ -56,19 +56,59 @@ kernel prints none: step text and kernel output never pass through
 
 ### Kernel
 
-**`kernel/` is a pure core in `src/State/` behind a thin `effectful` shell:
-every IO action is an effect in `src/Effects/`, one per file with its IO
-interpreter, and tests run the shell on the doubles in `testlib/Doubles/`.**
-`ArchitectureSpec` refuses IO or effects in any other module, and an import
-from a higher layer, lowest first:
+**`kernel/` is a pure core behind a thin `effectful` shell: every IO action
+is an effect, an `Effects.*` module with its IO interpreter in the same file,
+and tests run the shell on the doubles in `test/<feature>/Doubles/`.**
 
-| Layer | Holds |
-|---|---|
-| `State/Category/`, `State/Step/` | types, flow terms, graph, mode; the step layers and their `Catalog` |
-| `State/Flow/` (roles under `Role/`), `State/Role.hs`, `State/Table.hs` | the named flows, the roles that lead them, the step table |
-| `State/Run/` | log, codec, fold, who answers (`Ask`) |
-| `State/Protocol/` | advice, hand-backs, hooks, the `record` grammar |
-| `State/Cli/` | commands, views, the effect shell |
+The kernel is one cabal package, `kategory`, with one internal library per
+feature, `library <feature>` in `kategory.cabal`. Each library builds from
+its own feature dir. A module keeps its name below its
+dir, so `State.Run.Id` is `flows/State/Run/Id.hs`: the name does not give the
+dir. The paths below drop the feature dir.
+
+| Feature dir | Modules | Holds |
+|---|---|---|
+| `category/` | `State.Category.*`, `State.FlowName`, `State.Show` | types, flow terms, graph, Fuel, meters |
+| `flows/` | `State.Step.*`, `State.Flow.*`, `State.Role`, `State.Table`, `State.Artifact`, `State.LineCounts`, `State.Requirement(.Id)`, `State.Run.Id`, `State.Review.{BodyKind,Reviewer,Seed}` | the step layers and their `Catalog`, the named flows (roles under `Role/`), the roles that lead them, the step table, the ids the higher features share |
+| `review/` | the other `State.Review.*`, but `Report` | findings, review hand-backs, the review's packet and render |
+| `run/` | `State.Run.*` but `Id`, `State.Review.Report` | log, codec, fold, who answers (`Ask`), the work graph |
+| `protocol/` | `State.Protocol.*` | advice, hand-backs, hooks, the `record` grammar |
+| `effects/` | `Effects.{Clock,Console,Environment,FileSystem,Random}` | the base effects |
+| `log/` | `Data.*`, `Effects.Store.*`, `Effects.Log`, `State.Cli.Query` | the run store, its rows and queries |
+| `cli/` | `State.Cli.*` but `Query`, `Effects.{Ctx,Gh,Git}` | commands, views, the effect shell |
+| `upgrader/` | `Upgrader.*` | `upgrader-detect` and `upgrader-scrub`: read a repo, not a run |
+
+A feature imports its own modules and the features below it in this DAG,
+never one above:
+
+```text
+category <- flows <- review <- run <- protocol <- log <- cli
+            flows <- effects <- log
+                     effects <- cli
+```
+
+`upgrader` stands apart: it depends on no feature and none on it.
+
+Cabal and `ArchitectureSpec` enforce the DAG together. Each library's
+`build-depends` lists the `kategory:<feature>` libraries it imports, and
+cabal refuses an import from any other. `ArchitectureSpec`'s `allowed` is
+the one table of each feature's allowed deps, and `featureDir` names each
+library and its dir. A feature has two parts: its code, `library <feature>`
+from `<feature>/`, and its specs, `library <feature>-testlib` from
+`test/<feature>/`. Its laws: the libraries are exactly these two per
+`Feature` plus the shared `testlib`, each builds from its own dir, code
+depends only on the code of features in `allowed`, and specs only on
+`testlib` and either part of their own feature or one in `allowed`. The
+shared `testlib` depends on `effects` alone. Each feature has its own
+`test-suite <feature>-test`, and `unit-test` depends on every testlib. A
+new feature needs a `Feature` case and both library stanzas and its suite
+in `kategory.cabal`: `kernel/default.nix` reads its libraries from there.
+The spec also
+refuses IO or effects outside the `Effects.*` modules and `State.Cli.Shell`,
+but in `upgrader`, whose plain IO lives in `Upgrader.Shell`.
+It keeps the module-name layers apart too, lowest first: `State.Category.`
+and `State.Step.`, then `State.Flow.`, `State.Role` and `State.Table`, then
+`State.Run.`, `Data.`, `State.Protocol.` and `State.Cli.`.
 
 A run appends its events to the kernel's run store: one SQLite database,
 `$XDG_STATE_HOME/state/kernel-v2.db`. Each event type has its own
@@ -88,7 +128,7 @@ composes the blocks of `State/Flow/Block.hs`, glued by the library in
 `State/Flow/Combinator.hs` (`choice`, `choiceLoop`, `skippable`,
 `parallel`, `upTo`). A flow effect (Pick, Ask, Await) is an `Eff`
 with its `Handler`, answered purely in `State/Run/Fold.hs`; an IO effect
-is `src/Effects/*`, run by `State/Cli/Shell.hs`. The words, their laws and
+is an `Effects.*` module, run by `State/Cli/Shell.hs`. The words, their laws and
 the drawn flows: `docs/harness/FLOWS.md` and
 `docs/harness/CATEGORY-THEORY.md`.
 

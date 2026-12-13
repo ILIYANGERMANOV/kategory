@@ -89,9 +89,9 @@ Maps link them. Only what holds is claimed, and the tests check it:
   kind makes the authority table exhaustive. The kernel tracks paths and
   routes questions; it never runs a step or calls a model.
 - **An `effectful` shell.** Every IO action of `state` and `state-hook` is
-  a dynamic effect in `programs/agents/kernel/src/Effects/`, one per file
+  a dynamic effect in `programs/agents/kernel/<feature>/Effects/`, one per file
   with its IO interpreter. Tests run the same shell on in-memory doubles in
-  `test/Doubles/`.
+  `programs/agents/kernel/test/<feature>/Doubles/`.
 - **Layered imports.** The category and its steps sit below the flows,
   roles and table, below the run, the protocol and the command line.
   `ArchitectureSpec` refuses an import from a higher layer, and IO or

@@ -21,7 +21,7 @@ It owns exactly one thing: running agent work as deterministic, resumable, obser
 
 Read before any agent design.
 A fresh agent should predict the author's answer to a harness question from this page alone.
-Paths are under `programs/agents/`, a `State/...` path under `kernel/src/`, ADRs under `docs/adr/`.
+Paths are under `programs/agents/`, a `State/...` path under a feature dir of `kernel/` (`kernel/run/` for `State/Run/Fold.hs`), ADRs under `docs/adr/`.
 How it all works today: [`docs/harness/`](../../docs/harness/README.md).
 
 This page walks the ladder the `/architect` skill uses, top-down: Idea, Principles, Design, Architecture, then Direction (`skills/custom/architect/references/levels.md`).
@@ -168,9 +168,9 @@ They hold whatever model drives the flow: a cheaper model lowers only the qualit
 |---|---|---|---|
 | Replayable | `fold s (a ++ b) = fold (fold s a) b` | a run is its log | `State/Run/Fold.hs` |
 | Resumable | the next action is a function of the log alone | a run is its log | `State/Cli/Resume.hs`, `state handover` |
-| Observable | an observation folds to a no-op in any run state: `fold s [Observed o] = s` | a run is observable | `State/Run/Fold.hs`, `kernel/test/State/Run/FoldSpec.hs` |
-| Bounded | every cap refuses the spend past it; a higher Fuel never allows less | every loop is bounded | `State/Category/Meter.hs`, `kernel/test/State/Category/FuelSpec.hs` |
-| Lawful composition | `Id :> f = f = f :> Id`; `Loop n f = Catch (f :> Loop n f)` | flows compose lawfully | `kernel/test/State/Category/LawsSpec.hs` |
+| Observable | an observation folds to a no-op in any run state: `fold s [Observed o] = s` | a run is observable | `State/Run/Fold.hs`, `kernel/test/log/State/Run/FoldSpec.hs` |
+| Bounded | every cap refuses the spend past it; a higher Fuel never allows less | every loop is bounded | `State/Category/Meter.hs`, `kernel/test/category/State/Category/FuelSpec.hs` |
+| Lawful composition | `Id :> f = f = f :> Id`; `Loop n f = Catch (f :> Loop n f)` | flows compose lawfully | `kernel/test/cli/State/Category/LawsSpec.hs` |
 | Authority as code | `authority :: Rung -> Kind -> Rule`, total | authority is code | `State/Run/Ask.hs` |
 | Nothing waits silently | every state has an edge out; the same problems two rounds running become a question | nothing waits silently | `State/Category/Graph.hs`, `State/Run/Fold.hs`, `hooks/guards/wait-guard/` |
 
