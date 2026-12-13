@@ -42,7 +42,7 @@ spec = describe "kernel architecture" $ do
     it "names no principal mode in any of its files" $ do
         files <-
             (["state.cabal"] <>) . concat
-                <$> traverse packageFiles ["src", "app", "testlib", "test", "e2e"]
+                <$> traverse packageFiles ["src", "app", "testlib", "test", "e2e", "upgrader"]
         sources <- traverse (\file -> (file,) <$> ByteString.readFile file) files
         [ file
           | (file, source) <- sources
