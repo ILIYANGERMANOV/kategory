@@ -56,17 +56,33 @@ Rather OpenCode on DeepSeek? See [opencode-kategory](#opencode-opencode-kategory
    through subagents, reviews it and hands back a pull request with green
    CI.
 
-## Install for good
+## Install and update
 
-Liked it? Put `claude-kategory` on your `PATH`, then start it from any
-project:
+Liked it? Install `claude-kategory` on your `PATH` once:
 
 ```sh
 nix profile add "github:Ivy-Apps/kategory#claude-kategory"
+```
+
+Keep the quotes: zsh, the macOS shell, can read `#` as a special character.
+Unquoted, it may fail with `no matches found` before Nix runs.
+
+Then start it from any project:
+
+```sh
 claude-kategory
 ```
 
-To remove it: `nix profile remove claude-kategory`.
+Update to the latest `main` any time:
+
+```sh
+nix profile upgrade --refresh claude-kategory
+```
+
+`--refresh` makes Nix check GitHub again. Without it Nix may reuse a cached
+copy for up to an hour and stay on an old version.
+
+To uninstall: `nix profile remove claude-kategory`.
 
 ## What you get
 
@@ -93,11 +109,8 @@ New commits land on `main` often. One command takes the latest:
 
 | You use | Update with |
 |---|---|
-| Install for good | `nix profile upgrade --refresh claude-kategory` |
+| Installed | `nix profile upgrade --refresh claude-kategory` |
 | Quickstart | `nix run --refresh "github:Ivy-Apps/kategory#claude-kategory"` |
-
-`--refresh` makes Nix check GitHub again. Without it Nix may reuse a cached
-copy for up to an hour and stay on an old version.
 
 ## OpenCode: opencode-kategory
 
