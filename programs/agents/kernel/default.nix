@@ -54,6 +54,7 @@ let
     bins = {
       STATE_BIN = "state";
       STATE_HOOK_BIN = "state-hook";
+      POSTER_BIN = "poster";
       UPGRADER_DETECT_BIN = "upgrader-detect";
       UPGRADER_SCRUB_BIN = "upgrader-scrub";
     };
@@ -127,6 +128,8 @@ let
             ./.hlint.yaml
             # The goldens the specs compare against, from the package root.
             ./test/golden
+            # PostSpec holds this schema to the kernel's constants.
+            ./schema/review-report.v3.schema.json
           ]
           ++ map (dir: ./. + "/${dir}") sourceDirs
         );
@@ -211,6 +214,7 @@ let
   stateBins = [
     "state"
     "state-hook"
+    "poster"
   ];
   # The upgrader's (library `upgrader`): they read a repo, not a run, so
   # they get none of the kernel's STATE_* environment. The pinned gitleaks
