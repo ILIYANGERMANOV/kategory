@@ -9,13 +9,18 @@ module Upgrader.Detect.Item (
     itemId,
     priority,
     marker,
+    adrDirs,
 ) where
 
 import Data.List (isSuffixOf)
+import Data.Maybe (mapMaybe)
 import Data.Text (Text)
+import Data.Text qualified as Text
+import Upgrader.Adr (checkAdrs)
 import Upgrader.Detect.Marker (
     Glob,
     Marker (..),
+    RepoPath,
     assigns,
     both,
     command,
@@ -31,7 +36,9 @@ import Upgrader.Detect.Marker (
     namedIn,
     oneOf,
     recipe,
+    repoPath,
     starts,
+    toFilePath,
     under,
     within,
  )
@@ -58,6 +65,8 @@ data Item
     | ClaudeMdImport
     | VisionMd
     | Adr
+    | -- | The ADRs state only current decisions, and a rule names their dir.
+      AdrCurrent
     | PrTemplate
     | PropertyTests
     | ArchitectureChecks
@@ -85,6 +94,7 @@ itemId = \case
     ClaudeMdImport -> "claude-md-import"
     VisionMd -> "vision-md"
     Adr -> "adr"
+    AdrCurrent -> "adr-current"
     PrTemplate -> "pr-template"
     PropertyTests -> "property-tests"
     ArchitectureChecks -> "architecture-checks"
@@ -102,6 +112,7 @@ priority = \case
     ClaudeMdImport -> P0 (Task 6)
     VisionMd -> P0 (Task 6)
     Adr -> P0 (Task 6)
+    AdrCurrent -> P0 (Task 6)
     PrTemplate -> P0 (Task 6)
     PropertyTests -> P1
     ArchitectureChecks -> P1
@@ -233,10 +244,16 @@ marker = \case
     -- Claude Code reads CLAUDE.md, never AGENTS.md: one line imports it.
     ClaudeMdImport -> Line (file "CLAUDE.md") (exactly "@AGENTS.md")
     VisionMd -> Path (file "VISION.md")
-    -- adr-tools' doc/adr and MADR's docs/decisions too.
-    Adr ->
-        AnyOf
-            [Path (under dir ".md") | dir <- ["docs/adr", "docs/decisions", "doc/adr"]]
+    Adr -> Path adrs
+    -- Only the ADRs and the instruction files are scanned for references:
+    -- an agent reads those, and a whole-tree scan would read every file.
+    AdrCurrent ->
+        AllOf
+            [ AnyOf [Line rules (contains (Text.pack (toFilePath dir))) | dir <- adrDirs]
+            , Files
+                (oneOf [rules, file "CLAUDE.md", file "AGENTS.md", adrs])
+                (null . checkAdrs adrDirs)
+            ]
     PrTemplate ->
         AnyOf
             [ Path (namedIn templateDirs ["pull_request_template.md"])
@@ -275,6 +292,19 @@ marker = \case
             , Line cabalFile (contains "sydtest-mutation")
             , gradleLine (contains "pitest")
             ]
+
+-- | Where ADRs live: Nygard's docs/adr, adr-tools' doc/adr and MADR's docs/decisions.
+adrDirs :: [RepoPath]
+-- Each name is relative and non-empty, so 'repoPath' drops none.
+adrDirs = mapMaybe repoPath ["docs/adr", "docs/decisions", "doc/adr"]
+
+-- | The Markdown files below an ADR directory.
+adrs :: Glob
+adrs = oneOf [under (toFilePath dir) ".md" | dir <- adrDirs]
+
+-- | Claude Code's rules, which load by path.
+rules :: Glob
+rules = under ".claude/rules" ".md"
 
 -- | Where just looks for its file at the root, by its names in any case.
 justfile :: Glob
